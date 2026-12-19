@@ -10,6 +10,8 @@ A membership system built on **ASP.NET Core Identity** with MVC: sign-up, sign-i
 profile management, a role-protected admin area, and claim/policy-based authorization. It runs with one
 `docker compose up` and has an integration test suite that drives the real app in memory.
 
+🇹🇷 [Türkçe açıklama](#türkçe)
+
 ## Features
 
 - **Authentication**: cookie auth with sliding expiration, lockout after 3 failed attempts, optional Facebook login
@@ -171,6 +173,46 @@ The suite (50 test cases) hosts the real app with `WebApplicationFactory<Program
   Without it, run the rest with `dotnet test --filter "Category!=Docker"`
 
 CI runs the whole suite on every push, then builds the Docker image and smoke-tests `docker compose up` through `/health`.
+
+## Türkçe
+
+**AspNetCoreIdentityApp**, **ASP.NET Core Identity** ve MVC üzerine kurulmuş bir üyelik sistemidir: kayıt, hesap kilitleme destekli giriş, e-postayla şifre sıfırlama, profil yönetimi, role göre korunan bir admin alanı ve claim/policy tabanlı yetkilendirme. Tek bir `docker compose up` ile çalışır ve gerçek uygulamayı bellekte ayağa kaldıran bir entegrasyon test paketi vardır.
+
+### Öne çıkanlar
+
+- **Kimlik doğrulama**: Sliding expiration'lı cookie auth, 3 hatalı denemede kilitleme, isteğe bağlı Facebook girişi (App ID ve secret tanımlıysa açılır), open redirect'e karşı güvenli `returnUrl` kontrolü.
+- **Özel doğrulama**: Özel `IUserValidator` / `IPasswordValidator` ve `IdentityErrorDescriber` ile Türkçe hata mesajları.
+- **Şifre sıfırlama**: Adres kayıtlı olsun ya da olmasın aynı yanıt döner; form, hangi e-postaların kayıtlı olduğunu öğrenmek için kullanılamaz.
+- **Takılabilir e-posta servisi**: SMTP gönderici ya da mesajları `mail-pickup/*.html` dosyalarına yazan pickup-directory gönderici (Development'ta varsayılan; SMTP bilgisi olmadan sıfırlama akışı denenebilir).
+- **Roller ve policy'ler**: `admin` ve `role-action` rolleri; şehir claim'ine (`AnkaraPolicy`), deneme süresine (`ExchangePolicy`) ve yaşa (`ViolencePolicy`) dayalı örnek policy'ler.
+- **Profil**: Profil düzenleme, resim yükleme (sadece jpg/png), şifre değiştirme.
+- **Güvenlik**: Her POST'ta global antiforgery doğrulaması, formlarda önceden doldurulmuş kimlik bilgisi yok, gizli bilgiler yalnızca user-secrets veya ortam değişkenlerinde.
+- **KVKK**: Kayıt formunda aydınlatma metni bağlantısı var. Aydınlatma bir bilgilendirme olduğu için zorunlu "kabul ediyorum" kutusu konmadı. Ticari ileti (İYS) onayı için ayrı, isteğe bağlı ve hiçbir zaman önceden işaretlenmemiş bir onay kutusu var; onay zamanı kaydediliyor. Aydınlatma metni sayfası açıkça **şablon** olarak işaretlidir: gerçek kullanımdan önce doldurulmalı ve bir hukuk danışmanına kontrol ettirilmelidir.
+- **Operasyon**: `/health` endpoint'i, Development'ta otomatik migration ve seed, Dockerfile ve docker compose.
+
+### Docker ile çalıştırma
+
+```bash
+docker compose up --build
+```
+
+http://localhost:8080 adresini açın. Compose, SQL Server 2022'yi ve uygulamayı `Development` ortamında başlatır: migration'lar uygulanır, roller ve **yalnızca geliştirme için** bir admin kullanıcısı oluşturulur, e-postalar gönderilmek yerine container içinde `/app/mail-pickup` klasörüne yazılır.
+
+**Önemli:** Yukarıdaki tabloda yer alan admin bilgileri sadece yerel geliştirme içindir. Şifre yapılandırmadan (`Seed:AdminPassword`) gelir ve seed işlemi Development dışında hiç çalışmaz. Farklı yerel şifreler için `.env.example` dosyasını `.env` olarak kopyalayıp düzenleyin (`.env` git'e girmez). Her şeyi veritabanıyla birlikte silmek için: `docker compose down -v`.
+
+### .NET SDK ile çalıştırma
+
+.NET 10 SDK ve bir SQL Server gerekir (Windows'ta LocalDB olur ya da sadece veritabanını `docker compose up -d sqlserver` ile başlatabilirsiniz). Bağlantı cümlesini `dotnet user-secrets` ile `ConnectionStrings:SqlCon` anahtarına yazıp `dotnet run --project src/AspNetCoreIdentityApp.Web` ile çalıştırın. Development dışında migration'ları `dotnet ef database update` ile kendiniz uygulamanız gerekir.
+
+Gerçek SMTP şifresi, Facebook secret gibi bilgiler asla `appsettings*.json` dosyalarına yazılmaz; yerelde user-secrets, sunucuda ortam değişkenleri (`EmailSettings__Password` gibi) kullanılır.
+
+### Testler
+
+```bash
+dotnet test
+```
+
+50 test senaryosu gerçek uygulamayı `WebApplicationFactory<Program>` ile ayağa kaldırır. Hızlı testlerde SQL Server yerine bellek içi SQLite kullanılır; formlar tarayıcının yaptığı gibi antiforgery token'ı okunarak gönderilir. `SqlServerTests` Testcontainers ile Docker'da gerçek SQL Server başlatır; Docker yoksa geri kalanını `dotnet test --filter "Category!=Docker"` ile çalıştırabilirsiniz.
 
 ## License
 
