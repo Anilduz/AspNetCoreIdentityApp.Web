@@ -1,22 +1,32 @@
-﻿@if (User.Identity!.IsAuthenticated)
+@if (User.Identity!.IsAuthenticated)
 {
-
     <ul class="navbar-nav me-0">
         <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="true">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                 @User.Identity.Name
             </a>
-            <ul class="dropdown-menu">
-                <li><a class="dropdown-item" asp-controller="Member" asp-action="Index">Profil</a></li>
-                <li><a class="dropdown-item" asp-controller="Member" asp-action="PasswordChange">Şifre Değiştir</a></li>
-                <li><a class="dropdown-item" asp-controller="Member" asp-action="UserEdit">Kullanıcıyı Güncelle</a></li>
-                <li><a class="dropdown-item" asp-route-returnurl="/Home/Index" asp-controller="Member" asp-action="Logout">Çıkış Yap</a></li>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="Index">Profil</a></li>
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="PasswordChange">Şifre Değiştir</a></li>
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="UserEdit">Kullanıcıyı Güncelle</a></li>
+                <li><hr class="dropdown-divider" /></li>
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="Claims">Claim'lerim</a></li>
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="AnkaraPage">Ankara sayfası</a></li>
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="ExchangePage">Exchange sayfası</a></li>
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="ViolencePage">+18 sayfası</a></li>
+                @if (User.IsInRole("admin") || User.IsInRole("role-action"))
+                {
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><a class="dropdown-item" asp-area="Admin" asp-controller="Home" asp-action="Index">Yönetim Paneli</a></li>
+                }
+                <li><hr class="dropdown-divider" /></li>
+                <li><a class="dropdown-item" asp-area="" asp-controller="Member" asp-action="Logout">Çıkış Yap</a></li>
             </ul>
         </li>
     </ul>
 }
 else
 {
-    <a class="btn btn-outline-success mx-1" asp-controller="Home" asp-action="SignUp">Üye Kayıt</a>
-    <a class="btn btn-outline-success" asp-controller="Home" asp-action="SignIn">Üye Giriş</a>
+    <a class="btn btn-outline-success mx-1" asp-area="" asp-controller="Home" asp-action="SignUp">Üye Kayıt</a>
+    <a class="btn btn-outline-success" asp-area="" asp-controller="Home" asp-action="SignIn">Üye Giriş</a>
 }

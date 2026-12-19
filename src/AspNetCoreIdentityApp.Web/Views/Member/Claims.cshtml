@@ -1,0 +1,22 @@
+@model List<ClaimViewModel>
+@{
+    ViewData["Title"] = "Claims";
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <h1>Claim Listesi</h1>
+        <p class="text-muted">Oturum çerezinde taşınan claim'ler. Şehir ve doğum tarihi profilden gelir; ExchangeExpireDate kayıt sırasında eklenir.</p>
+        <table class="table table-sm">
+            <thead>
+                <tr><th>Type</th><th>Value</th><th>Issuer</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var claim in Model)
+                {
+                    <tr><td>@claim.Type</td><td>@claim.Value</td><td>@claim.Issuer</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

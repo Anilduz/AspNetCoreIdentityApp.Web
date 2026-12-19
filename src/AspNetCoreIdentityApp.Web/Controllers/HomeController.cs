@@ -1,31 +1,35 @@
-﻿using AspNetCoreIdentityApp.Web.Models;
+using AspNetCoreIdentityApp.Core.Models;
 using AspNetCoreIdentityApp.Core.ViewModels;
+using AspNetCoreIdentityApp.Service.Services;
+using AspNetCoreIdentityApp.Web.Authorization;
 using AspNetCoreIdentityApp.Web.Extensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
-using AspNetCoreIdentityApp.Service.Services;
-using Microsoft.AspNetCore.Authorization;
-using System.Net;
-using System.Text.RegularExpressions;
-using AspNetCoreIdentityApp.Core.Models;
+using System.Globalization;
 using System.Security.Claims;
 
 namespace AspNetCoreIdentityApp.Web.Controllers
 {
     public class HomeController : Controller
     {
-        private readonly ILogger<HomeController> _logger;
-        private readonly UserManager<AppUser> _UserManager;
-        private readonly SignInManager<AppUser> _signInManager;
+        public const string ForgetPasswordMessage =
+            "Bu e-posta adresine kayıtlı bir hesap varsa şifre yenileme linki gönderilmiştir.";
 
+        private readonly ILogger<HomeController> _logger;
+        private readonly UserManager<AppUser> _userManager;
+        private readonly SignInManager<AppUser> _signInManager;
         private readonly IEmailService _emailService;
-        public HomeController(ILogger<HomeController> logger, UserManager<AppUser> userManager, SignInManager<AppUser> signInManager, IEmailService emailService)
+        private readonly TimeProvider _timeProvider;
+
+        public HomeController(ILogger<HomeController> logger, UserManager<AppUser> userManager, SignInManager<AppUser> signInManager,
+            IEmailService emailService, TimeProvider timeProvider)
         {
             _logger = logger;
-            _UserManager = userManager;
+            _userManager = userManager;
             _signInManager = signInManager;
             _emailService = emailService;
+            _timeProvider = timeProvider;
         }
 
         public IActionResult Index()
@@ -36,15 +40,18 @@ namespace AspNetCoreIdentityApp.Web.Controllers
             }
             return View();
         }
-        [Authorize]
+
+        /// <summary>KVKK privacy notice (aydınlatma metni). Public, linked from the sign-up form.</summary>
         public IActionResult Privacy()
         {
             return View();
         }
+
         public IActionResult SignUp()
         {
             return View();
         }
+
         public IActionResult SignIn()
         {
             return View();
@@ -53,161 +60,134 @@ namespace AspNetCoreIdentityApp.Web.Controllers
         [HttpPost]
         public async Task<IActionResult> SignIn(SignInViewModel model, string? returnUrl = null)
         {
-
-            try
+            if (!ModelState.IsValid)
             {
-                returnUrl = returnUrl ?? Url.Action("Index", "Member");
-                var hasUser = await _UserManager.FindByEmailAsync(model.Email);
-                if (hasUser == null)
-                {
-                    ModelState.AddModelError(string.Empty, "Email veya şifre yanlış");
-                    return View();
-                }
-
-                var signInResult = await _signInManager.PasswordSignInAsync(hasUser, model.Password, model.RememberMe, true);
-
-                if (signInResult.Succeeded)
-                {
-                    return Redirect(returnUrl!);
-                }
-
-                if (signInResult.IsLockedOut)
-                {
-                    ModelState.AddModelErrorList(new List<string>() { "Çok fazla giriş denemesi yaptınız, 3 dakika boyunca giriş yapamazsınız." });
-                    return View();
-                }
-
-                ModelState.AddModelErrorList(new List<string>() { $"Email veya şifre yanlış", $"Başarısız giriş sayısı = {await _UserManager.GetAccessFailedCountAsync(hasUser)}" });
-                return View();
-
-
-            }
-            catch (Exception ex)
-            {
-                TempData["ErrorMessage"] = "Beklenmedik bir hata oluştu: " + ex.Message.ToString();
                 return View();
             }
 
+            returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index", "Member");
+
+            var hasUser = await _userManager.FindByEmailAsync(model.Email);
+            if (hasUser == null)
+            {
+                ModelState.AddModelError(string.Empty, "Email veya şifre yanlış");
+                return View();
+            }
+
+            var signInResult = await _signInManager.PasswordSignInAsync(hasUser, model.Password, model.RememberMe, lockoutOnFailure: true);
+
+            if (signInResult.Succeeded)
+            {
+                return LocalRedirect(returnUrl!);
+            }
+
+            if (signInResult.IsLockedOut)
+            {
+                ModelState.AddModelErrorList(new List<string> { "Çok fazla giriş denemesi yaptınız, 3 dakika boyunca giriş yapamazsınız." });
+                return View();
+            }
+
+            ModelState.AddModelErrorList(new List<string>
+            {
+                "Email veya şifre yanlış",
+                $"Başarısız giriş sayısı = {await _userManager.GetAccessFailedCountAsync(hasUser)}"
+            });
+            return View();
         }
-
 
         [HttpPost]
         public async Task<IActionResult> SignUp(SignUpViewModel request)
         {
-
-            try
+            if (!ModelState.IsValid)
             {
-                if (!ModelState.IsValid)
-                {
-                    return View();
-                }
-
-                var identityResult = await _UserManager.CreateAsync(new()
-                {
-                    UserName = request.UserName,
-                    PhoneNumber = request.Phone,
-                    Email = request.Email
-                }, request.PasswordConfirm!);
-
-
-
-                if (identityResult.Succeeded)
-                {
-
-                    TempData["SuccessMessage"] = "Üyelik kayıt işlemi başarıyla gerçekleşmiştir. ";
-                    return RedirectToAction(nameof(HomeController.SignUp));
-                }
-
-                //foreach (IdentityError item in identityResult.Errors)
-                //{
-                //    ModelState.AddModelError(string.Empty, item.Description);
-                //}
-
-                ModelState.AddModelErrorList(identityResult.Errors.Select(x => x.Description).ToList());
                 return View();
             }
-            catch (Exception ex)
+
+            var user = new AppUser
             {
-                TempData["ErrorMessage"] = "Beklenmedik bir hata oluştu: " + ex.Message.ToString();
+                UserName = request.UserName,
+                PhoneNumber = request.Phone,
+                Email = request.Email,
+                MarketingConsentAt = request.MarketingConsent ? _timeProvider.GetUtcNow().UtcDateTime : null
+            };
+
+            var identityResult = await _userManager.CreateAsync(user, request.PasswordConfirm!);
+            if (!identityResult.Succeeded)
+            {
+                ModelState.AddModelErrorList(identityResult.Errors);
                 return View();
             }
+
+            // Every new member gets a 10 day free trial of the "exchange" page (see ExchangePolicy).
+            var exchangeExpireDate = _timeProvider.GetUtcNow().AddDays(10).ToString("O", CultureInfo.InvariantCulture);
+            await _userManager.AddClaimAsync(user, new Claim(AppClaimTypes.ExchangeExpireDate, exchangeExpireDate));
+
+            TempData["SuccessMessage"] = "Üyelik kayıt işlemi başarıyla gerçekleşmiştir.";
+            return RedirectToAction(nameof(SignUp));
         }
 
         public IActionResult ForgetPassword()
         {
             return View();
         }
+
         [HttpPost]
         public async Task<IActionResult> ForgetPassword(ForgetPasswordViewModel req)
         {
-            var hasUser = await _UserManager.FindByEmailAsync(req.Email!);
-
-            if (hasUser == null)
+            if (!ModelState.IsValid)
             {
-                ModelState.AddModelError(String.Empty, "Bu email adresine sahip kullanıcı bulunamadı!");
                 return View();
             }
 
-            string passwordResetToken = await _UserManager.GeneratePasswordResetTokenAsync(hasUser);
-            var passwordResetLink = Url.Action("ResetPassword", "Home", new { userId = hasUser.Id, Token = passwordResetToken }, HttpContext.Request.Scheme);
-
-            //for (int i = 0; i < 100; i++)    
-            //{
-            await _emailService.SendResetPasswordEmail(passwordResetLink!, hasUser.Email!);
-            //}
-
-            TempData["success"] = "Şifre yenileme linki, eposta adresinize gönderilmiştir.";
-            return RedirectToAction(nameof(ForgetPassword));
-
-
-
-
-            //email service ihtiyacı
-
-
-            // örnek https://localhost:7244?userId=12312&token=aaasmdqwkmdqwdmq
-        }
-        public IActionResult ResetPassword(string userId, string token)
-        {
-            TempData["userId"] = userId;
-            TempData["token"] = token;
-            return View();
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> ResetPassword(ResetPasswordViewModel request) {
-                   //public async IActionResult ResetPassword(ResetPasswordViewModel request)
-        //{
-            var userId = TempData["userId"];
-            var token = TempData["token"];
-
-            if(userId == null || token == null)
+            var hasUser = await _userManager.FindByEmailAsync(req.Email!);
+            if (hasUser != null)
             {
-                throw new Exception("Bir hata meydana geldi!");
-            }
-            var hasUser = await _UserManager.FindByIdAsync(userId.ToString()!);
+                var passwordResetToken = await _userManager.GeneratePasswordResetTokenAsync(hasUser);
+                var passwordResetLink = Url.Action(nameof(ResetPassword), "Home",
+                    new { userId = hasUser.Id, token = passwordResetToken }, HttpContext.Request.Scheme);
 
-            if (hasUser == null)
-            { 
-                ModelState.AddModelError(string.Empty, "Kullanıcı bulunamamıştır!");
-                return View();
-            }
-            IdentityResult result = await _UserManager.ResetPasswordAsync(hasUser, token.ToString()!, request.Password!);
-
-            if (result.Succeeded)
-            {
-                TempData["SuccessMessage"] = "Şifreniz başarıyla yenilenmiştir!";
-                
+                await _emailService.SendResetPasswordEmail(passwordResetLink!, hasUser.Email!);
             }
             else
             {
-                ModelState.AddModelErrorList(result.Errors.Select(x => x.Description).ToList());
-                
+                _logger.LogInformation("Password reset requested for an unknown e-mail address");
             }
-            return View();
 
+            // Same answer whether or not the account exists, so the form cannot be used to enumerate users.
+            TempData["success"] = ForgetPasswordMessage;
+            return RedirectToAction(nameof(ForgetPassword));
         }
 
+        public IActionResult ResetPassword(string userId, string token)
+        {
+            return View(new ResetPasswordViewModel { UserId = userId, Token = token });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ResetPassword(ResetPasswordViewModel request)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(request);
+            }
+
+            var hasUser = await _userManager.FindByIdAsync(request.UserId!);
+            if (hasUser == null)
+            {
+                ModelState.AddModelError(string.Empty, "Şifre yenileme linki geçersiz.");
+                return View(request);
+            }
+
+            var result = await _userManager.ResetPasswordAsync(hasUser, request.Token!, request.Password!);
+            if (!result.Succeeded)
+            {
+                ModelState.AddModelErrorList(result.Errors);
+                return View(request);
+            }
+
+            TempData["SuccessMessage"] = "Şifreniz başarıyla yenilenmiştir!";
+            return RedirectToAction(nameof(SignIn));
+        }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
@@ -215,101 +195,58 @@ namespace AspNetCoreIdentityApp.Web.Controllers
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
 
-
-        public async Task<IActionResult> getDocument()
+        public IActionResult FacebookLogin(string? returnUrl = null)
         {
-            var path = Path.Combine(
-            Directory.GetCurrentDirectory(), "wwwroot\\images\\4.pdf");
-
-            var memory = new MemoryStream();
-            using (var stream = new FileStream(path, FileMode.Open))
-            {
-                await stream.CopyToAsync(memory);
-            }
-            memory.Position = 0;
-            return File(memory, "application/pdf", "Demo.pdf");
-        }
-        public IActionResult FacebookLogin(string ReturnUrl)
-        {
-            string RedirectUrl = Url.Action("Response", "Home", new { ReturnUrl })!;
-            var properties = _signInManager.ConfigureExternalAuthenticationProperties("Facebook", RedirectUrl);
+            var redirectUrl = Url.Action(nameof(ExternalResponse), "Home", new { returnUrl })!;
+            var properties = _signInManager.ConfigureExternalAuthenticationProperties("Facebook", redirectUrl);
             return new ChallengeResult("Facebook", properties);
-
         }
-        public async Task<IActionResult> ExternalResponse(string ReturnUrl = "/")
+
+        public async Task<IActionResult> ExternalResponse(string? returnUrl = null)
         {
-            ExternalLoginInfo? info = await _signInManager.GetExternalLoginInfoAsync();
-            if(info == null)
+            returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : "/";
+
+            var info = await _signInManager.GetExternalLoginInfoAsync();
+            if (info == null)
             {
-                return RedirectToAction("LogIn");
+                return RedirectToAction(nameof(SignIn));
+            }
+
+            var result = await _signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: true);
+            if (result.Succeeded)
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+            var externalUserId = info.Principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+            var name = info.Principal.FindFirstValue(ClaimTypes.Name);
+
+            var user = new AppUser
+            {
+                Email = email,
+                UserName = name != null
+                    ? name.Replace(' ', '_').ToLowerInvariant() + externalUserId[..Math.Min(5, externalUserId.Length)]
+                    : email
+            };
+
+            var createResult = await _userManager.CreateAsync(user);
+            if (createResult.Succeeded)
+            {
+                var loginResult = await _userManager.AddLoginAsync(user, info);
+                if (loginResult.Succeeded)
+                {
+                    await _signInManager.SignInAsync(user, isPersistent: true);
+                    return LocalRedirect(returnUrl);
+                }
+                ModelState.AddModelErrorList(loginResult.Errors);
             }
             else
             {
-                Microsoft.AspNetCore.Identity.SignInResult result = await _signInManager.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, true);
-
-                if(result.Succeeded)
-                {
-                    return Redirect(ReturnUrl);
-                }
-                else
-                {
-                    AppUser user = new AppUser();
-                    user.Email = info.Principal.FindFirst(ClaimTypes.Email).Value;
-                    string ExternalUserId = info.Principal.FindFirst(ClaimTypes.NameIdentifier).Value;
-
-                    if(info.Principal.HasClaim(x=>x.Type== ClaimTypes.Name))
-                    {
-                        string userName = info.Principal.FindFirst(ClaimTypes.Name).Value;
-                        userName = userName.Replace(' ','-').ToLower() + ExternalUserId.Substring(0,5).ToString();
-                        user.UserName= userName;
-                    }
-                    else
-                    {
-                        user.UserName = info.Principal.FindFirst(ClaimTypes.Email).Value;
-                    }
-
-                    IdentityResult createResult = await _UserManager.CreateAsync(user);
-                    if (createResult.Succeeded)
-                    {
-                        IdentityResult loginResult =  await _UserManager.AddLoginAsync(user, info);
-                        if (loginResult.Succeeded)
-                        {
-                            await _signInManager.SignInAsync(user, true);
-                            return Redirect(ReturnUrl);
-                        }
-                        else
-                        {
-                            ModelState.AddModelErrorList(loginResult.Errors);
-                        }
-                    }
-                    else
-                    {
-                        ModelState.AddModelErrorList(createResult.Errors);
-                    }
-                }
-
-                return RedirectToAction("Error");
-
+                ModelState.AddModelErrorList(createResult.Errors);
             }
-        }
 
-        [HttpPost]
-        public string GetGlobalIpAdress()
-        {
-            try
-            {
-                var webClient = new WebClient();
-
-                string dnsString = webClient.DownloadString("http://checkip.dyndns.org");
-                dnsString = (new Regex(@"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b")).Match(dnsString).Value;
-
-                webClient.Dispose();
-                return dnsString;
-            }
-            catch
-            {
-                throw;
-            }
+            return RedirectToAction(nameof(Error));
         }
     }
 }

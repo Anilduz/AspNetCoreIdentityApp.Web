@@ -13,7 +13,7 @@ namespace AspNetCoreIdentityApp.Web.CustomValidations
             {
                 errors.Add(new() { Code = "PasswordContainUserName", Description = "Şifre alanı kullanıcı adı içeremez" });
             }
-            if (user.Email.Length <= 15)
+            if ((user.Email ?? string.Empty).Length <= 15)
             {
                 errors.Add(new() { Code = "EmailLength5", Description = "Mail uzunluğunuz 5 karakter fazla olmalıdır." });
             }

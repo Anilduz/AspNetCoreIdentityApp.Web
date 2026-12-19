@@ -19,6 +19,10 @@ namespace AspNetCoreIdentityApp.Web.Localization
             return new() { Code = "PasswordToShort", Description = $"Şifre en az 6 karakter olmalıdır!!" };
             //return base.PasswordTooShort(length);
         }
+        public override IdentityError InvalidToken()
+        {
+            return new() { Code = nameof(InvalidToken), Description = "Şifre yenileme linki geçersiz veya süresi dolmuş." };
+        }
         public override IdentityError PasswordMismatch()
         {
             return new() { Code = "PasswordToMismacth", Description = $"Şifreleriniz uyuşmuyor! Lütfen şifrelerinizi tekrar giriniz." };

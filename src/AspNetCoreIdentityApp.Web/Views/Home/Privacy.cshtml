@@ -1,6 +1,62 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+@{
+    ViewData["Title"] = "Kişisel Verilerin Korunması Aydınlatma Metni";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<div class="row">
+    <div class="col-lg-8 offset-lg-2">
+        <div class="alert alert-warning" role="note" id="template-warning">
+            <strong>ŞABLON / TEMPLATE:</strong> Bu metin örnek bir projede kullanılmak üzere hazırlanmış bir şablondur.
+            Köşeli parantez içindeki alanlar doldurulmadan ve bir hukuk danışmanı tarafından gözden geçirilmeden
+            gerçek bir hizmette kullanılmamalıdır.
+            <br />
+            <em>This is placeholder text for a demo project. Fill in the bracketed fields and have it reviewed by legal counsel before using it in production.</em>
+        </div>
+
+        <h1>@ViewData["Title"]</h1>
+
+        <h2 class="h5 mt-4">1. Veri Sorumlusu</h2>
+        <p>
+            6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca kişisel verileriniz, veri sorumlusu sıfatıyla
+            <strong>[Şirket Unvanı]</strong> ("Şirket") tarafından aşağıda açıklanan kapsamda işlenmektedir.
+            Adres: <strong>[Adres]</strong> — İletişim: <strong>[kvkk@ornek-alanadi.com]</strong>
+        </p>
+
+        <h2 class="h5 mt-4">2. İşlenen Kişisel Veriler</h2>
+        <ul>
+            <li>Kimlik ve iletişim: kullanıcı adı, e-posta adresi, telefon numarası</li>
+            <li>Profil bilgileri (isteğe bağlı): şehir, doğum tarihi, cinsiyet, profil fotoğrafı</li>
+            <li>Müşteri işlem ve güvenlik: şifre özeti (hash), giriş denemeleri, oturum çerezleri</li>
+            <li>Pazarlama izni: ticari elektronik ileti onayı verildiyse onay tarihi</li>
+        </ul>
+
+        <h2 class="h5 mt-4">3. İşleme Amaçları ve Hukuki Sebepler</h2>
+        <ul>
+            <li>Üyelik hesabının oluşturulması ve yönetilmesi — sözleşmenin kurulması ve ifası (KVKK m. 5/2-c)</li>
+            <li>Giriş güvenliği, şifre sıfırlama ve hesap kilitleme — veri sorumlusunun meşru menfaati (m. 5/2-f) ve hukuki yükümlülük (m. 5/2-ç)</li>
+            <li>Yaşa veya şehre göre içerik yetkilendirmesi — sözleşmenin ifası (m. 5/2-c)</li>
+            <li>Kampanya ve duyuru iletileri — yalnızca ayrıca verilen açık onay / ticari elektronik ileti onayı ile</li>
+        </ul>
+
+        <h2 class="h5 mt-4">4. Aktarım</h2>
+        <p>
+            Kişisel verileriniz; barındırma ve e-posta gönderim hizmeti aldığımız tedarikçilere <strong>[tedarikçi listesi]</strong>
+            ve talep halinde yetkili kamu kurumlarına, yukarıdaki amaçlarla sınırlı olarak aktarılabilir.
+            Yurt dışına aktarım: <strong>[varsa açıklayınız]</strong>.
+        </p>
+
+        <h2 class="h5 mt-4">5. Toplama Yöntemi</h2>
+        <p>Veriler, üyelik ve profil formları ile çerezler aracılığıyla elektronik ortamda toplanmaktadır.</p>
+
+        <h2 class="h5 mt-4">6. Saklama Süresi</h2>
+        <p>Veriler üyelik süresince ve sonrasında <strong>[saklama süresi]</strong> boyunca saklanır, ardından silinir veya anonim hale getirilir.</p>
+
+        <h2 class="h5 mt-4">7. Haklarınız (KVKK m. 11)</h2>
+        <p>
+            Kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, düzeltilmesini veya silinmesini isteme,
+            aktarıldığı üçüncü kişileri bilme, itiraz etme ve zararın giderilmesini talep etme haklarına sahipsiniz.
+            Başvurularınızı <strong>[başvuru kanalı]</strong> üzerinden iletebilirsiniz.
+        </p>
+
+        <p class="text-muted small mt-4">Son güncelleme: [tarih]</p>
+    </div>
+</div>

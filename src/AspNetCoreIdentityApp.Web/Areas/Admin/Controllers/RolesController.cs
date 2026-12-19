@@ -1,5 +1,6 @@
-﻿using AspNetCoreIdentityApp.Core.Models;
+using AspNetCoreIdentityApp.Core.Models;
 using AspNetCoreIdentityApp.Web.Areas.Admin.Models;
+using AspNetCoreIdentityApp.Web.Authorization;
 using AspNetCoreIdentityApp.Web.Extensions;
 using AspNetCoreIdentityApp.Web.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -10,11 +11,11 @@ using Microsoft.EntityFrameworkCore;
 namespace AspNetCoreIdentityApp.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.RoleAction}")]
     public class RolesController : Controller
     {
         private readonly UserManager<AppUser> _userManager;
         private readonly RoleManager<AppRole> _roleManager;
-
 
         public RolesController(UserManager<AppUser> userManager, RoleManager<AppRole> roleManager)
         {
@@ -22,51 +23,55 @@ namespace AspNetCoreIdentityApp.Web.Areas.Admin.Controllers
             _roleManager = roleManager;
         }
 
-        public async Task <IActionResult> Index()
+        public async Task<IActionResult> Index()
         {
-            var roles =  await _roleManager.Roles.Select(x => new RoleViewModel()
+            var roles = await _roleManager.Roles.Select(x => new RoleViewModel
             {
                 Id = x.Id,
                 Name = x.Name!
             }).ToListAsync();
             return View(roles);
         }
+
         public IActionResult RoleCreate()
         {
             return View();
         }
 
-        [Authorize(Roles = "admin,role-action")]
         [HttpPost]
         public async Task<IActionResult> RoleCreate(RoleCreateViewModel req)
         {
-            var result = await _roleManager.CreateAsync(new AppRole() { Name = req.RoleName });
+            if (!ModelState.IsValid)
+            {
+                return View();
+            }
+
+            var result = await _roleManager.CreateAsync(new AppRole { Name = req.RoleName });
             if (!result.Succeeded)
             {
                 ModelState.AddModelErrorList(result.Errors);
                 return View();
             }
-            return RedirectToAction(nameof(RolesController.Index));
+            return RedirectToAction(nameof(Index));
         }
-        [Authorize(Roles = "admin,role-action")]
+
         public async Task<IActionResult> RoleUpdate(string id)
         {
             var roleToUpdate = await _roleManager.FindByIdAsync(id);
-            if(roleToUpdate == null)
+            if (roleToUpdate == null)
             {
-                throw new Exception("Güncellenecek role bulunamamıştır.");
+                return NotFound();
             }
-            return View(new RoleUpdateViewModel() { Id = roleToUpdate.Id, Name = roleToUpdate.Name});
+            return View(new RoleUpdateViewModel { Id = roleToUpdate.Id, Name = roleToUpdate.Name! });
         }
 
-        [Authorize(Roles ="admin,role-action")]
         [HttpPost]
         public async Task<IActionResult> RoleUpdate(RoleUpdateViewModel req)
         {
             var roleToUpdate = await _roleManager.FindByIdAsync(req.Id);
             if (roleToUpdate == null)
             {
-                throw new Exception("Güncellenecek role bulunamamıştır.");
+                return NotFound();
             }
             roleToUpdate.Name = req.Name;
             await _roleManager.UpdateAsync(roleToUpdate);
@@ -76,68 +81,68 @@ namespace AspNetCoreIdentityApp.Web.Areas.Admin.Controllers
 
         public async Task<IActionResult> RoleDelete(string id)
         {
-            var roleToUpdate = await _roleManager.FindByIdAsync(id);
-            if (roleToUpdate == null)
+            var roleToDelete = await _roleManager.FindByIdAsync(id);
+            if (roleToDelete == null)
             {
-                throw new Exception("Silinecek role bulunamamıştır.");
+                return NotFound();
             }
-            return View(new RoleDeleteViewModel() { Id = roleToUpdate.Id, Name = roleToUpdate.Name });
+            return View(new RoleDeleteViewModel { Id = roleToDelete.Id, Name = roleToDelete.Name! });
         }
-        [Authorize(Roles = "admin,role-action")]
+
         [HttpPost]
         public async Task<IActionResult> RoleDelete(RoleDeleteViewModel req)
         {
-            var roletodelete = await _roleManager.FindByIdAsync(req.Id);
-            if (roletodelete == null)
+            var roleToDelete = await _roleManager.FindByIdAsync(req.Id);
+            if (roleToDelete == null)
             {
-                throw new Exception("Güncellenecek role bulunamamıştır.");
+                return NotFound();
             }
-            roletodelete.Name = req.Name;
-            await _roleManager.DeleteAsync(roletodelete);
-            ViewData["SuccessMessage"] = "Role başarıyla silindi!";
-            return RedirectToAction(nameof(RolesController.Index));
-
+            await _roleManager.DeleteAsync(roleToDelete);
+            return RedirectToAction(nameof(Index));
         }
-        
-        [Authorize(Roles ="admin,role-action")]
 
+        // Assigning roles is limited to admins, otherwise a "role-action" user could grant themselves "admin".
+        [Authorize(Roles = AppRoles.Admin)]
         public async Task<IActionResult> AssignRoleToUser(string id)
-        {   
+        {
             var currentUser = await _userManager.FindByIdAsync(id);
+            if (currentUser == null)
+            {
+                return NotFound();
+            }
+
             ViewBag.userId = id;
             var roles = await _roleManager.Roles.ToListAsync();
+            var userRoles = await _userManager.GetRolesAsync(currentUser);
 
-
-            var roleViewModelList = new List<AssignRoleToUserViewModel>();
-
-
-            var userRoles = await _userManager.GetRolesAsync(currentUser); 
-            foreach (var role in roles)
+            var roleViewModelList = roles.Select(role => new AssignRoleToUserViewModel
             {
-                var assignRoleToUserViewModel = new AssignRoleToUserViewModel() { Id = role.Id, Name = role.Name! };
-
-                if (userRoles.Contains(role.Name!))
-                {
-                    assignRoleToUserViewModel.Exist = true;
-                }
-                roleViewModelList.Add(assignRoleToUserViewModel);
-            }
-                
+                Id = role.Id,
+                Name = role.Name!,
+                Exist = userRoles.Contains(role.Name!)
+            }).ToList();
 
             return View(roleViewModelList);
         }
-        [Authorize(Roles = "admin,role-action")]
+
+        [Authorize(Roles = AppRoles.Admin)]
         [HttpPost]
         public async Task<IActionResult> AssignRoleToUser(string userId, List<AssignRoleToUserViewModel> requestList)
         {
             var userToAssignRoles = await _userManager.FindByIdAsync(userId);
+            if (userToAssignRoles == null)
+            {
+                return NotFound();
+            }
+
+            var currentRoles = await _userManager.GetRolesAsync(userToAssignRoles);
             foreach (var role in requestList)
             {
-                if (role.Exist)
+                if (role.Exist && !currentRoles.Contains(role.Name))
                 {
                     await _userManager.AddToRoleAsync(userToAssignRoles, role.Name);
                 }
-                else
+                else if (!role.Exist && currentRoles.Contains(role.Name))
                 {
                     await _userManager.RemoveFromRoleAsync(userToAssignRoles, role.Name);
                 }

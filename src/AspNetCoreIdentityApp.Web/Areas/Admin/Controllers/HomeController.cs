@@ -1,6 +1,6 @@
 ﻿using AspNetCoreIdentityApp.Core.Models;
 using AspNetCoreIdentityApp.Web.Areas.Admin.Models;
-using AspNetCoreIdentityApp.Web.Models;
+using AspNetCoreIdentityApp.Web.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AspNetCoreIdentityApp.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
-    [Authorize]
+    [Authorize(Roles = AppRoles.Admin)]
     public class HomeController : Controller
     {
         private readonly UserManager<AppUser> _userManager;

@@ -1,19 +1,15 @@
-﻿using AspNetCoreIdentityApp.Core.Models;
+using AspNetCoreIdentityApp.Core.Models;
 using AspNetCoreIdentityApp.Core.ViewModels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.FileProviders;
-using System;
-using System.Collections.Generic;
-using System.Collections.Specialized;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace AspNetCoreIdentityApp.Service.Services
 {
     public class MemberService : IMemberService
     {
+        private static readonly string[] AllowedPictureExtensions = [".jpg", ".jpeg", ".png"];
+
         private readonly UserManager<AppUser> _userManager;
         private readonly SignInManager<AppUser> _signInManager;
         private readonly IFileProvider _fileProvider;
@@ -25,15 +21,14 @@ namespace AspNetCoreIdentityApp.Service.Services
             _fileProvider = fileProvider;
         }
 
-        async public Task LogoutAsync()
+        public async Task LogoutAsync()
         {
             await _signInManager.SignOutAsync();
         }
 
-
-        async Task<UserViewModel> IMemberService.GetUserViewModelByUserNameAsync(string userName)
+        public async Task<UserViewModel> GetUserViewModelByUserNameAsync(string userName)
         {
-            var currentUser = (await _userManager.FindByNameAsync(userName))!;
+            var currentUser = await FindUserAsync(userName);
             return new UserViewModel
             {
                 Email = currentUser.Email,
@@ -43,33 +38,32 @@ namespace AspNetCoreIdentityApp.Service.Services
             };
         }
 
-        async Task<bool> IMemberService.CheckPasswordAsync(string userName, string password)
+        public async Task<bool> CheckPasswordAsync(string userName, string password)
         {
-            var currentUser = await _userManager.FindByNameAsync(userName);
-
+            var currentUser = await FindUserAsync(userName);
             return await _userManager.CheckPasswordAsync(currentUser, password);
         }
 
-        async Task<(bool, IEnumerable<IdentityError>?)> IMemberService.ChangePasswordAsync(string userName, string oldPassword, string newPassword)
+        public async Task<(bool, IEnumerable<IdentityError>?)> ChangePasswordAsync(string userName, string oldPassword, string newPassword)
         {
-            var currentUser = await _userManager.FindByNameAsync(userName);
+            var currentUser = await FindUserAsync(userName);
 
             var resultChangePassword = await _userManager.ChangePasswordAsync(currentUser, oldPassword, newPassword);
-
             if (!resultChangePassword.Succeeded)
             {
                 return (false, resultChangePassword.Errors);
             }
+
             await _userManager.UpdateSecurityStampAsync(currentUser);
             await _signInManager.SignOutAsync();
             await _signInManager.PasswordSignInAsync(currentUser, newPassword, true, false);
             return (true, null);
         }
 
-        async Task<UserEditViewModel> IMemberService.GetUserEditViewModelAsync(string userName)
+        public async Task<UserEditViewModel> GetUserEditViewModelAsync(string userName)
         {
-            var currentUser = (await _userManager.FindByNameAsync(userName));
-            return new UserEditViewModel()
+            var currentUser = await FindUserAsync(userName);
+            return new UserEditViewModel
             {
                 UserName = currentUser.UserName,
                 Email = currentUser.Email,
@@ -77,19 +71,17 @@ namespace AspNetCoreIdentityApp.Service.Services
                 City = currentUser.City,
                 BirthDay = currentUser.BirthDay,
                 Gender = currentUser.Gender
-
-
             };
         }
 
-        SelectList IMemberService.getGenderSelectList()
+        public SelectList getGenderSelectList()
         {
-            return new SelectList(Enum.GetNames(typeof(Gender)));
+            return new SelectList(Enum.GetNames<Gender>());
         }
 
-        async Task<(bool, IEnumerable<IdentityError>?)> IMemberService.EditUserAsync(UserEditViewModel req, string userName)
+        public async Task<(bool, IEnumerable<IdentityError>?)> EditUserAsync(UserEditViewModel req, string userName)
         {
-            var currentUser = (await _userManager.FindByNameAsync(userName))!;
+            var currentUser = await FindUserAsync(userName);
             currentUser.UserName = req.UserName;
             currentUser.Email = req.Email;
             currentUser.PhoneNumber = req.Phone;
@@ -97,28 +89,35 @@ namespace AspNetCoreIdentityApp.Service.Services
             currentUser.BirthDay = req.BirthDay;
             currentUser.Gender = req.Gender;
 
-            if (req.Picture != null && req.Picture.Length > 0)
+            if (req.Picture is { Length: > 0 })
             {
-                var wwwrootFolder = _fileProvider.GetDirectoryContents("wwwroot");
-                var randomFileName = $"{Guid.NewGuid().ToString()}{Path.GetExtension(req.Picture.FileName)}";
-                if (req.Picture.FileName.Contains("jpeg") || req.Picture.FileName.Contains("jpg") || req.Picture.FileName.Contains("png"))
+                var extension = Path.GetExtension(req.Picture.FileName).ToLowerInvariant();
+                if (!AllowedPictureExtensions.Contains(extension))
                 {
-                    var newPicturePath = Path.Combine(wwwrootFolder!.First(x => x.Name == "UserPictures").PhysicalPath!, randomFileName);
-                    using var stream = new FileStream(newPicturePath, FileMode.Create);
-                    await req.Picture.CopyToAsync(stream);
-                    currentUser.Picture = randomFileName;
-                }
-                var updateToUserResult = await _userManager.UpdateAsync(currentUser);
-                if (!updateToUserResult.Succeeded)
-                {
-                    return (false, updateToUserResult.Errors);
+                    return (false, [new IdentityError { Code = "InvalidPicture", Description = "Sadece .jpg, .jpeg ve .png dosyaları yüklenebilir." }]);
                 }
 
+                var picturesFolder = _fileProvider.GetDirectoryContents("wwwroot").First(x => x.Name == "UserPictures").PhysicalPath!;
+                var randomFileName = $"{Guid.NewGuid()}{extension}";
+                await using var stream = new FileStream(Path.Combine(picturesFolder, randomFileName), FileMode.Create);
+                await req.Picture.CopyToAsync(stream);
+                currentUser.Picture = randomFileName;
             }
+
+            var updateResult = await _userManager.UpdateAsync(currentUser);
+            if (!updateResult.Succeeded)
+            {
+                return (false, updateResult.Errors);
+            }
+
             await _userManager.UpdateSecurityStampAsync(currentUser);
             await _signInManager.SignOutAsync();
             await _signInManager.SignInAsync(currentUser, true);
             return (true, null);
         }
+
+        private async Task<AppUser> FindUserAsync(string userName) =>
+            await _userManager.FindByNameAsync(userName)
+            ?? throw new InvalidOperationException($"User '{userName}' was not found.");
     }
 }

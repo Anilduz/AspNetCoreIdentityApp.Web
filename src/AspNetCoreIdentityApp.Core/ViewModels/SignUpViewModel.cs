@@ -35,6 +35,13 @@ namespace AspNetCoreIdentityApp.Core.ViewModels
         [Display(Name = "Şifre Tekrar")]
         public string? PasswordConfirm { get; set; }
 
+        /// <summary>
+        /// Optional, separate opt-in for commercial electronic messages. Never pre-checked and
+        /// not required to create an account.
+        /// </summary>
+        [Display(Name = "Kampanya ve duyurulardan e-posta/SMS ile haberdar olmak istiyorum (isteğe bağlı)")]
+        public bool MarketingConsent { get; set; }
+
 
     }
 }

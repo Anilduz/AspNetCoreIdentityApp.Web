@@ -6,6 +6,6 @@ namespace AspNetCoreIdentityApp.Web.Areas.Admin.Models
     {
         [Required(ErrorMessage = "Role ismi boş bırakılamaz!")]
         [Display(Name = "Role ismim : ")]
-        public string RoleName { get; set; }
+        public string RoleName { get; set; } = null!;
     }
 }
