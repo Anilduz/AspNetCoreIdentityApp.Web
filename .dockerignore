@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+**/mail-pickup/
+.git/
+.github/
+tests/
+src/AspNetCoreIdentityApp.Web/wwwroot/UserPictures/*
+!src/AspNetCoreIdentityApp.Web/wwwroot/UserPictures/defaultPicture.png

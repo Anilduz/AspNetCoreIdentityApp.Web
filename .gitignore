@@ -484,3 +484,6 @@ $RECYCLE.BIN/
 # User uploads
 src/AspNetCoreIdentityApp.Web/wwwroot/UserPictures/*
 !src/AspNetCoreIdentityApp.Web/wwwroot/UserPictures/defaultPicture.png
+
+# Development e-mails written by PickupDirectoryEmailService
+mail-pickup/
