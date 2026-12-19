@@ -5,4 +5,7 @@
     <Project Path="src/AspNetCoreIdentityApp.Service/AspNetCoreIdentityApp.Service.csproj" />
     <Project Path="src/AspNetCoreIdentityApp.Web/AspNetCoreIdentityApp.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AspNetCoreIdentityApp.Tests/AspNetCoreIdentityApp.Tests.csproj" />
+  </Folder>
 </Solution>
