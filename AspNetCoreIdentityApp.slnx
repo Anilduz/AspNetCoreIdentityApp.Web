@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AspNetCoreIdentityApp.Core/AspNetCoreIdentityApp.Core.csproj" />
+    <Project Path="src/AspNetCoreIdentityApp.Repository/AspNetCoreIdentityApp.Repository.csproj" />
+    <Project Path="src/AspNetCoreIdentityApp.Service/AspNetCoreIdentityApp.Service.csproj" />
+    <Project Path="src/AspNetCoreIdentityApp.Web/AspNetCoreIdentityApp.Web.csproj" />
+  </Folder>
+</Solution>
